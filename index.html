@@ -10,14 +10,14 @@
   <meta name="description" content="简单、无广告的工时和加班记录。数据仅保存在本机。">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="1024x1024" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <title>工时日历</title>
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
       <button class="icon-button" id="prevMonth" aria-label="上个月"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-      <h1 id="monthTitle"></h1>
+      <h1><button type="button" class="month-button" id="monthButton" aria-label="选择月份"><span id="monthTitle"></span><svg class="month-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h1>
       <button class="icon-button" id="nextMonth" aria-label="下个月"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
       <button class="icon-button settings-button" id="settingsButton" aria-label="设置与备份"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     </header>
@@ -28,8 +28,8 @@
     </section>
 
     <section class="summary" aria-label="本月统计">
-      <div class="metric"><span>加班小时</span><strong id="totalHours">0 h</strong></div>
-      <div class="metric"><span>预估收入</span><strong id="totalIncome">¥0.00</strong></div>
+      <div class="metric"><span>加班小时</span><strong id="totalOvertime">0 h</strong></div>
+      <div class="metric"><span>月总工时</span><strong id="totalHours">0 h</strong></div>
       <button class="detail-button" id="detailsButton" aria-label="查看明细"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
     </section>
 
@@ -44,12 +44,8 @@
       <label class="field date-field"><span>日期</span><input id="entryDate" type="date" required></label>
       <div class="field"><span>班次</span><div class="shift-grid" id="shiftGrid"></div></div>
       <section id="hoursFields">
-        <label class="field"><span>加班时长</span><div class="input-wrap"><input id="hours" inputmode="decimal" type="number" min="0" max="24" step="0.5" placeholder="0"><em>小时</em></div></label>
-        <div class="two-fields">
-          <label class="field"><span>时薪</span><div class="input-wrap"><input id="rate" inputmode="decimal" type="number" min="0" step="0.5" placeholder="25"><em>元/小时</em></div></label>
-          <label class="field"><span>加班倍率</span><div class="input-wrap"><input id="multiplier" inputmode="decimal" type="number" min="0" step="0.1" placeholder="1.5"><em>倍</em></div></label>
-        </div>
-        <div class="income-preview"><span>预估加班收入</span><strong id="previewIncome">¥0.00</strong></div>
+        <label class="field"><span>当天工时</span><div class="input-wrap"><input id="hours" inputmode="decimal" type="number" min="0" max="24" step="0.5" placeholder="0"><em>小时</em></div></label>
+        <p class="field-hint">工作日超过 8 小时的部分计 1.5 倍；周末计 2 倍；法定节假日计 3 倍。</p>
       </section>
       <label class="field"><span>备注</span><textarea id="note" rows="2" placeholder="写点当天情况…"></textarea></label>
       <div class="sheet-actions"><button type="button" id="deleteButton" class="delete-button">删除</button><span class="action-spacer"></span><button type="button" data-close="entryDialog" class="cancel-button">取消</button><button type="submit" class="save-button">保存</button></div>
@@ -57,9 +53,29 @@
   </dialog>
 
   <dialog id="detailsDialog" class="sheet-dialog details-dialog">
-    <div class="sheet-grabber"></div><header class="sheet-header"><h2 id="detailsTitle">本月明细</h2><button type="button" class="close-button" data-close="detailsDialog" aria-label="关闭">×</button></header>
+    <div class="sheet-grabber"></div>
+    <header class="sheet-header"><h2 id="detailsTitle">本月明细</h2><button type="button" class="close-button" data-close="detailsDialog" aria-label="关闭">×</button></header>
+    <section class="overtime-summary" aria-label="加班工时统计">
+      <div class="overtime-stat"><span>1.5 倍工时</span><strong id="detailsOt15">0 h</strong></div>
+      <div class="overtime-stat"><span>2 倍工时</span><strong id="detailsOt2">0 h</strong></div>
+      <div class="overtime-stat"><span>3 倍工时</span><strong id="detailsOt3">0 h</strong></div>
+    </section>
+    <p class="overtime-hint">1.5 倍：工作日超过 8 小时 · 2 倍：周末/休息日 · 3 倍：法定节假日</p>
     <div id="detailsList" class="details-list"></div>
   </dialog>
+
+  <dialog id="monthDialog" class="sheet-dialog month-dialog">
+    <div class="sheet-grabber"></div>
+    <header class="sheet-header"><h2>选择月份</h2><button type="button" class="close-button" data-close="monthDialog" aria-label="关闭">×</button></header>
+    <div class="year-switcher">
+      <button type="button" id="prevYear" class="year-arrow" aria-label="上一年">‹</button>
+      <strong id="pickerYear"></strong>
+      <button type="button" id="nextYear" class="year-arrow" aria-label="下一年">›</button>
+    </div>
+    <div class="month-grid" id="monthGrid"></div>
+    <button type="button" id="goTodayButton" class="secondary-button full-button month-today-button">回到本月</button>
+  </dialog>
+
   <dialog id="backupDialog" class="sheet-dialog backup-dialog">
     <div class="sheet-grabber"></div>
     <header class="sheet-header"><h2>设置与备份</h2><button type="button" class="close-button" data-close="backupDialog" aria-label="关闭">×</button></header>
@@ -86,6 +102,7 @@
     <p class="backup-note">Safari 与主屏幕 App 的本地存储相互独立：在一处导出，再到另一处导入，即可迁移记录。</p>
   </dialog>
   <div id="toast" class="toast" role="status"></div>
-  <script src="app.js?v=4"></script>
+  <script src="holidays.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

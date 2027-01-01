@@ -2,14 +2,15 @@
   'use strict';
   const KEY = 'work-hours.pwa.entries.v1';
   const BACKUP_APP = 'work-hours-calendar';
-  const BACKUP_VERSION = 1;
+  const BACKUP_VERSION = 2;
   const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const DAILY_NORMAL_HOURS = 8;
   const shifts = ['白班', '夜班', '早班', '中班', '晚班', '休息'];
   const colors = {白班:'day',夜班:'night',早班:'early',中班:'middle',晚班:'late',休息:'rest'};
+  const HOLIDAYS = window.WORK_HOLIDAYS || {};
   const $ = (id) => document.getElementById(id);
   const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   const parseDate = (key) => { const [y,m,d] = key.split('-').map(Number); return new Date(y,m-1,d,12); };
-  const currency = (n) => `¥${(Number(n)||0).toFixed(2)}`;
   const monthLabel = new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long'});
   const weekdayLabels = ['日','一','二','三','四','五','六'];
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -19,64 +20,131 @@
   let editingKey = null;
   let pendingImport = null;
   let toastTimer;
+  let pickerYear = now.getFullYear();
 
   function load(){ try { const value = JSON.parse(localStorage.getItem(KEY) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } }
   function persist(){ try { localStorage.setItem(KEY,JSON.stringify(entries)); render(); return true; } catch { showToast('保存失败，请检查浏览器存储空间'); return false; } }
-  function entryIncome(item){ return item.shift === '休息' ? 0 : Math.max(0,Number(item.hours)||0)*Math.max(0,Number(item.rate)||0)*Math.max(0,Number(item.multiplier)||0); }
+  function formatHours(value){ return (Number(value)||0).toLocaleString('zh-CN',{maximumFractionDigits:2}); }
+  function escapeHTML(value){ return String(value??'').replace(/[&<>"']/g,(ch)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
+  function dayInfo(key){
+    const holiday = HOLIDAYS[key];
+    if (holiday) {
+      if (!holiday.off) return { kind: 'adjustedWorkday', name: holiday.name, label: '调休上班' };
+      if (holiday.statutory) return { kind: 'statutory', name: holiday.name, label: `法定节假日·${holiday.name}` };
+      return { kind: 'holidayRest', name: holiday.name, label: `${holiday.name}假期` };
+    }
+    const dow = parseDate(key).getDay();
+    if (dow === 0 || dow === 6) return { kind: 'weekend', name: '周末', label: '周末' };
+    return { kind: 'workday', name: '', label: '工作日' };
+  }
+
+  function monthStats(year, monthIndex){
+    const prefix = `${year}-${String(monthIndex+1).padStart(2,'0')}-`;
+    const stats = { total: 0, normal: 0, ot15: 0, ot2: 0, ot3: 0, overtime: 0 };
+    Object.keys(entries).forEach((key) => {
+      if (!key.startsWith(prefix)) return;
+      const item = entries[key];
+      if (!item || item.shift === '休息') return;
+      const hours = Math.max(0, Number(item.hours) || 0);
+      if (!hours) return;
+      stats.total += hours;
+      const kind = dayInfo(key).kind;
+      if (kind === 'statutory') { stats.ot3 += hours; return; }
+      if (kind === 'weekend' || kind === 'holidayRest') { stats.ot2 += hours; return; }
+      const normal = Math.min(hours, DAILY_NORMAL_HOURS);
+      stats.normal += normal;
+      stats.ot15 += Math.max(0, hours - normal);
+    });
+    stats.overtime = stats.ot15 + stats.ot2 + stats.ot3;
+    return stats;
+  }
+
   function render(){
     $('monthTitle').textContent = monthLabel.format(now);
     $('weekdays').innerHTML = weekdayLabels.map((x)=>`<div>${x}</div>`).join('');
     const first = new Date(now.getFullYear(),now.getMonth(),1);
     const offset = first.getDay();
     const count = new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    const todayKey = dateKey(new Date());
     const cells = [];
     for(let i=0;i<offset;i++) cells.push('<div class="day-cell empty"></div>');
     for(let day=1;day<=count;day++){
       const date = new Date(now.getFullYear(),now.getMonth(),day);
-      const key = dateKey(date), item = entries[key], today = key === dateKey(new Date());
-      let content = `<span class="day-number">${day}</span>`;
+      const key = dateKey(date), item = entries[key], today = key === todayKey;
+      const info = dayInfo(key);
+      let cls = 'day-cell';
+      if(today) cls += ' today';
+      if(info.kind === 'statutory') cls += ' statutory';
+      else if(info.kind === 'holidayRest') cls += ' holiday';
+      else if(info.kind === 'weekend') cls += ' weekend';
+      else if(info.kind === 'adjustedWorkday') cls += ' adjusted-workday';
+      let content = `<div class="day-head"><span class="day-number">${day}</span>`;
+      if(info.kind === 'statutory') content += `<span class="day-tag statutory">${escapeHTML(info.name)}</span>`;
+      else if(info.kind === 'holidayRest') content += `<span class="day-tag holiday">${escapeHTML(info.name)}</span>`;
+      else if(info.kind === 'weekend') content += `<span class="day-tag weekend">周末</span>`;
+      else if(info.kind === 'adjustedWorkday') content += `<span class="day-tag work">班</span>`;
+      content += '</div>';
       if(item){
         const kind = colors[item.shift] || 'day';
         content += `<span class="shift-label shift-${kind}">${escapeHTML(item.shift)}</span>`;
         if(item.shift !== '休息') content += `<span class="hours-label shift-${kind}">${formatHours(item.hours)}h</span>`;
       }
-      cells.push(`<button class="day-cell${today?' today':''}" data-day="${key}" aria-label="${key}${item?`，${item.shift}，${formatHours(item.hours)}小时`:''}">${content}</button>`);
+      const aria = `${key}，${info.label}${item?`，${item.shift}，${formatHours(item.hours)}小时`:''}`;
+      cells.push(`<button class="${cls}" data-day="${key}" aria-label="${escapeHTML(aria)}">${content}</button>`);
     }
     $('daysGrid').innerHTML = cells.join('');
     $('daysGrid').querySelectorAll('[data-day]').forEach((button)=>button.addEventListener('click',()=>openEditor(button.dataset.day)));
-    const monthEntries = Object.entries(entries).filter(([key])=>key.startsWith(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-`));
-    const totalHours = monthEntries.reduce((sum,[,x])=>sum+(x.shift==='休息'?0:(Number(x.hours)||0)),0);
-    const totalIncome = monthEntries.reduce((sum,[,x])=>sum+entryIncome(x),0);
-    $('totalHours').textContent = `${formatHours(totalHours)} h`;
-    $('totalIncome').textContent = currency(totalIncome);
+    const stats = monthStats(now.getFullYear(), now.getMonth());
+    $('totalOvertime').textContent = `${formatHours(stats.overtime)} h`;
+    $('totalHours').textContent = `${formatHours(stats.total)} h`;
   }
-  function formatHours(value){ return (Number(value)||0).toLocaleString('zh-CN',{maximumFractionDigits:2}); }
-  function escapeHTML(value){ return String(value??'').replace(/[&<>"']/g,(ch)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
   function openEditor(key){
     editingKey = key; const item = entries[key];
     $('editorTitle').textContent = item ? '修改记录' : '记录工时';
     $('entryDate').value = key;
-    selectedShift = item?.shift || '白班';
+    selectedShift = item && shifts.includes(item.shift) ? item.shift : '白班';
     $('hours').value = item?.hours ?? '';
-    $('rate').value = item?.rate ?? 25;
-    $('multiplier').value = item?.multiplier ?? 1.5;
     $('note').value = item?.note || '';
     $('deleteButton').hidden = !item;
-    renderShifts(); updatePreview(); updateFields(); $('entryDialog').showModal();
+    renderShifts(); updateFields(); $('entryDialog').showModal();
   }
   function renderShifts(){ $('shiftGrid').innerHTML = shifts.map((shift)=>`<button type="button" class="shift-option${shift===selectedShift?' selected':''}" data-shift="${shift}">${shift}</button>`).join(''); $('shiftGrid').querySelectorAll('[data-shift]').forEach((button)=>button.addEventListener('click',()=>{selectedShift=button.dataset.shift;renderShifts();updateFields();})); }
   function updateFields(){ $('hoursFields').hidden = selectedShift === '休息'; }
-  function updatePreview(){ $('previewIncome').textContent = currency((Number($('hours').value)||0)*(Number($('rate').value)||0)*(Number($('multiplier').value)||0)); }
   function closeDialog(id){ $(id).close(); }
-  function showToast(message){ const toast=$('toast');toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2200); }
+  function showToast(message){ const toast=$('toast');toast.textContent=message;toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),2800); }
+
+  function renderMonthPicker(){
+    $('pickerYear').textContent = `${pickerYear}年`;
+    const actual = new Date();
+    $('monthGrid').innerHTML = Array.from({length:12},(_,m)=>{
+      const selected = pickerYear === now.getFullYear() && m === now.getMonth();
+      const current = pickerYear === actual.getFullYear() && m === actual.getMonth();
+      return `<button type="button" class="month-option${selected?' selected':''}${current?' current':''}" data-month="${m}" aria-label="${pickerYear}年${m+1}月${selected?'，当前查看':''}">${m+1}月</button>`;
+    }).join('');
+    $('monthGrid').querySelectorAll('[data-month]').forEach((button)=>button.addEventListener('click',()=>{
+      now = new Date(pickerYear, Number(button.dataset.month), 1);
+      closeDialog('monthDialog');
+      render();
+    }));
+  }
+  function openMonthPicker(){ pickerYear = now.getFullYear(); renderMonthPicker(); $('monthDialog').showModal(); }
+
   function renderDetails(){
+    const stats = monthStats(now.getFullYear(), now.getMonth());
+    $('detailsTitle').textContent = `${monthLabel.format(now)}明细`;
+    $('detailsOt15').textContent = `${formatHours(stats.ot15)} h`;
+    $('detailsOt2').textContent = `${formatHours(stats.ot2)} h`;
+    $('detailsOt3').textContent = `${formatHours(stats.ot3)} h`;
     const prefix = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-`;
     const rows = Object.entries(entries).filter(([key])=>key.startsWith(prefix)).sort(([a],[b])=>b.localeCompare(a));
-    $('detailsTitle').textContent = `${monthLabel.format(now)}明细`;
     $('detailsList').innerHTML = rows.length ? rows.map(([key,item])=>{
       const date = parseDate(key); const label = new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',weekday:'short'}).format(date);
+      const info = dayInfo(key);
+      const holidayTag = info.kind === 'statutory' || info.kind === 'holidayRest' ? `<span class="detail-tag">${escapeHTML(info.name)}</span>` : '';
       const hours = item.shift === '休息' ? '休息' : `${formatHours(item.hours)} 小时`;
-      return `<div class="detail-row" data-detail-day="${key}"><div class="detail-main"><div class="detail-date">${label} · ${escapeHTML(item.shift)}</div><div class="detail-note">${escapeHTML(item.note||'')}</div></div><div class="detail-side"><strong>${hours}</strong>${item.shift==='休息'?'':`<span>${currency(entryIncome(item))}</span>`}</div></div>`;
+      return `<div class="detail-row" data-detail-day="${key}"><div class="detail-main"><div class="detail-date">${label} · ${escapeHTML(item.shift)}${holidayTag}</div><div class="detail-note">${escapeHTML(item.note||'')}</div></div><div class="detail-side"><strong>${hours}</strong></div></div>`;
     }).join('') : '<div class="empty-state">本月还没有记录<br>点月历上的日期开始记工时</div>';
     $('detailsList').querySelectorAll('[data-detail-day]').forEach((row)=>row.addEventListener('click',()=>{closeDialog('detailsDialog');openEditor(row.dataset.detailDay);}));
   }
@@ -90,14 +158,12 @@
   function normalizeEntry(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     if (!shifts.includes(raw.shift)) return null;
-    const hours = Number(raw.hours), rate = Number(raw.rate), multiplier = Number(raw.multiplier);
-    if (![hours, rate, multiplier].every(Number.isFinite)) return null;
+    const hours = Number(raw.hours);
+    if (!Number.isFinite(hours)) return null;
     const updatedAt = Number(raw.updatedAt);
     return {
       shift: raw.shift,
       hours: raw.shift === '休息' ? 0 : Math.max(0, hours),
-      rate: Math.max(0, rate),
-      multiplier: Math.max(0, multiplier),
       note: typeof raw.note === 'string' ? raw.note.trim() : '',
       updatedAt: Number.isFinite(updatedAt) ? Math.max(0, updatedAt) : 0
     };
@@ -204,6 +270,10 @@
 
   $('prevMonth').addEventListener('click',()=>{now=new Date(now.getFullYear(),now.getMonth()-1,1);render();});
   $('nextMonth').addEventListener('click',()=>{now=new Date(now.getFullYear(),now.getMonth()+1,1);render();});
+  $('monthButton').addEventListener('click',openMonthPicker);
+  $('prevYear').addEventListener('click',()=>{pickerYear=Math.max(1900,pickerYear-1);renderMonthPicker();});
+  $('nextYear').addEventListener('click',()=>{pickerYear=Math.min(2100,pickerYear+1);renderMonthPicker();});
+  $('goTodayButton').addEventListener('click',()=>{const today=new Date();now=new Date(today.getFullYear(),today.getMonth(),1);closeDialog('monthDialog');render();});
   $('addButton').addEventListener('click',()=>openEditor(dateKey(new Date())));
   $('detailsButton').addEventListener('click',()=>{renderDetails();$('detailsDialog').showModal();});
   $('settingsButton').addEventListener('click',()=>{
@@ -224,11 +294,10 @@
   $('cancelImportButton').addEventListener('click',()=>{pendingImport=null;$('importPreview').hidden=true;});
   document.querySelectorAll('[data-close]').forEach((button)=>button.addEventListener('click',()=>closeDialog(button.dataset.close)));
   document.querySelectorAll('.sheet-dialog').forEach((dialog)=>dialog.addEventListener('click',(event)=>{if(event.target===dialog)dialog.close();}));
-  ['hours','rate','multiplier'].forEach((id)=>$(id).addEventListener('input',updatePreview));
   $('entryForm').addEventListener('submit',(event)=>{
     event.preventDefault(); const key=$('entryDate').value;
     if(!key){showToast('请先选择日期');return;}
-    entries[key]={shift:selectedShift,hours:selectedShift==='休息'?0:Math.max(0,Number($('hours').value)||0),rate:Math.max(0,Number($('rate').value)||0),multiplier:Math.max(0,Number($('multiplier').value)||0),note:$('note').value.trim(),updatedAt:Date.now()};
+    entries[key]={shift:selectedShift,hours:selectedShift==='休息'?0:Math.max(0,Number($('hours').value)||0),note:$('note').value.trim(),updatedAt:Date.now()};
     persist();closeDialog('entryDialog');showToast('记录已保存');
   });
   $('deleteButton').addEventListener('click',()=>{if(!editingKey)return;delete entries[editingKey];persist();closeDialog('entryDialog');showToast('记录已删除');});

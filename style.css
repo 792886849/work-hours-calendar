@@ -18,3 +18,39 @@
 .import-actions{display:flex;gap:8px;flex-wrap:wrap}
 .import-actions button{height:40px;padding:0 14px;border:0;border-radius:10px;font-size:13px;font-weight:600}
 .backup-note{margin:4px 2px 0;color:#77777d;font-size:11.5px;line-height:1.6}
+.topbar h1{display:flex;align-items:center;justify-content:center;min-width:0}
+.month-button{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:42px;padding:0 6px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.month-button:active{background:#ffffff12}
+.month-caret{width:16px;height:16px;flex-shrink:0;fill:none;stroke:#8f8f96;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.day-cell{position:relative;padding:6px 2px 4px 5px}
+.day-head{display:flex;align-items:center;justify-content:space-between;gap:1px;width:100%;height:18px}
+.day-cell .day-number{line-height:18px;flex-shrink:0}
+.day-tag{font-size:8px;line-height:13px;font-weight:700;border-radius:4px;padding:0 2px;white-space:nowrap;flex-shrink:0;letter-spacing:-.2px}
+.day-tag.statutory{color:#ff7474;background:#3b1e22}
+.day-tag.holiday{color:#ffb06b;background:#36271a}
+.day-tag.weekend{color:#c9977a;padding:0;font-weight:600}
+.day-tag.work{color:#7ab7ff;background:#1b2b40}
+.day-cell.weekend:not(.today) .day-number{color:#ffb06b}
+.day-cell.statutory:not(.today) .day-number{color:#ff7474}
+.day-cell.holiday:not(.today) .day-number{color:#ffb06b}
+.field-hint{margin:-4px 2px 0;color:#7f7f86;font-size:11.5px;line-height:1.55}
+.month-dialog{max-height:92svh}
+.year-switcher{display:flex;align-items:center;justify-content:center;gap:20px;margin:4px 0 16px}
+.year-switcher strong{font-size:18px;font-weight:650;min-width:80px;text-align:center}
+.year-arrow{width:44px;height:44px;border:0;border-radius:12px;background:#252527;color:#f6f6f7;font-size:26px;line-height:1;display:grid;place-items:center;padding:0 0 3px}
+.year-arrow:active{background:#343438}
+.month-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.month-option{height:46px;border:1px solid #353538;border-radius:12px;background:#252527;color:#ddd;font-size:14px;font-weight:600}
+.month-option:active{background:#303034}
+.month-option.selected{border-color:#187ff3;background:#147efb;color:#fff}
+.month-option.current:not(.selected){border-color:#2b6fc2;color:#6aa9ff}
+.month-dialog .month-today-button{margin-top:14px}
+.overtime-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.overtime-stat{min-width:0;padding:11px 6px;border-radius:12px;background:#252527;text-align:center}
+.overtime-stat span{display:block;margin-bottom:5px;color:#9c9ca3;font-size:11px;white-space:nowrap}
+.overtime-stat strong{display:block;font-size:16px;font-weight:650;color:#f6f6f7;white-space:nowrap}
+.overtime-stat:nth-child(1) strong{color:#ffb06b}
+.overtime-stat:nth-child(2) strong{color:#7ab7ff}
+.overtime-stat:nth-child(3) strong{color:#ff7474}
+.overtime-hint{margin:0 2px 12px;color:#85858c;font-size:11px;line-height:1.5}
+.detail-tag{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:5px;background:#33261c;color:#ffb06b;font-size:10px;font-weight:650;vertical-align:1px}
