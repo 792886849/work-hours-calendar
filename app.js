@@ -206,7 +206,6 @@
   $('nextMonth').addEventListener('click',()=>{now=new Date(now.getFullYear(),now.getMonth()+1,1);render();});
   $('addButton').addEventListener('click',()=>openEditor(dateKey(new Date())));
   $('detailsButton').addEventListener('click',()=>{renderDetails();$('detailsDialog').showModal();});
-  $('helpButton').addEventListener('click',()=>$('helpDialog').showModal());
   $('settingsButton').addEventListener('click',()=>{
     pendingImport = null;
     $('importPreview').hidden = true;
@@ -233,6 +232,6 @@
     persist();closeDialog('entryDialog');showToast('记录已保存');
   });
   $('deleteButton').addEventListener('click',()=>{if(!editingKey)return;delete entries[editingKey];persist();closeDialog('entryDialog');showToast('记录已删除');});
-  if('serviceWorker' in navigator && location.protocol==='https:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  if('serviceWorker' in navigator && location.protocol==='https:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then((registration)=>registration.update()).catch(()=>{}));
   render();
 })();
