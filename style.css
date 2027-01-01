@@ -54,3 +54,9 @@
 .overtime-stat:nth-child(3) strong{color:#ff7474}
 .overtime-hint{margin:0 2px 12px;color:#85858c;font-size:11px;line-height:1.5}
 .detail-tag{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:5px;background:#33261c;color:#ffb06b;font-size:10px;font-weight:650;vertical-align:1px}
+.calendar{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.field select{min-width:0;width:100%;border:1px solid #36363a;background:#252527;color:#f6f6f7;border-radius:11px;padding:12px;font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+.field select:focus{border-color:#428bea}
+.select-wrap select{padding-right:76px}
+.select-wrap em{right:36px}
+.select-wrap::after{content:"";position:absolute;right:15px;top:50%;width:8px;height:8px;border-right:1.8px solid #8f8f96;border-bottom:1.8px solid #8f8f96;transform:translateY(-65%) rotate(45deg);pointer-events:none}

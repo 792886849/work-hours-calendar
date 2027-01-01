@@ -5,6 +5,7 @@
   const BACKUP_VERSION = 2;
   const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   const DAILY_NORMAL_HOURS = 8;
+  const HOUR_OPTIONS = Array.from({length: 49}, (_, i) => i / 2);
   const shifts = ['白班', '夜班', '早班', '中班', '晚班', '休息'];
   const colors = {白班:'day',夜班:'night',早班:'early',中班:'middle',晚班:'late',休息:'rest'};
   const HOLIDAYS = window.WORK_HOLIDAYS || {};
@@ -100,12 +101,31 @@
     $('totalHours').textContent = `${formatHours(stats.total)} h`;
   }
 
+  function defaultShiftFor(key){
+    const previous = Object.keys(entries)
+      .filter((date)=>date < key && entries[date] && shifts.includes(entries[date].shift))
+      .sort()
+      .slice(-3);
+    if(previous.length === 3){
+      const shift = entries[previous[0]].shift;
+      if(previous.every((date)=>entries[date].shift === shift)) return shift;
+    }
+    return '白班';
+  }
+  function renderHoursOptions(value){
+    const numeric = Number(value);
+    const hasValue = value !== '' && value !== null && value !== undefined && Number.isFinite(numeric) && numeric >= 0;
+    const options = HOUR_OPTIONS.slice();
+    if(hasValue && !options.includes(numeric)){ options.push(numeric); options.sort((a,b)=>a-b); }
+    $('hours').innerHTML = options.map((h)=>`<option value="${h}">${h}</option>`).join('');
+    $('hours').value = String(hasValue ? numeric : 0);
+  }
   function openEditor(key){
     editingKey = key; const item = entries[key];
     $('editorTitle').textContent = item ? '修改记录' : '记录工时';
     $('entryDate').value = key;
-    selectedShift = item && shifts.includes(item.shift) ? item.shift : '白班';
-    $('hours').value = item?.hours ?? '';
+    selectedShift = item && shifts.includes(item.shift) ? item.shift : defaultShiftFor(key);
+    renderHoursOptions(item ? item.hours : 0);
     $('note').value = item?.note || '';
     $('deleteButton').hidden = !item;
     renderShifts(); updateFields(); $('entryDialog').showModal();
@@ -130,6 +150,44 @@
     }));
   }
   function openMonthPicker(){ pickerYear = now.getFullYear(); renderMonthPicker(); $('monthDialog').showModal(); }
+  function moveMonth(amount){ now = new Date(now.getFullYear(), now.getMonth() + amount, 1); render(); }
+  function setupSwipe(){
+    const area = document.querySelector('.calendar');
+    let start = null;
+    let mouseDown = false;
+    let suppressUntil = 0;
+    const finish = (x, y) => {
+      if (!start) return;
+      const dx = x - start.x, dy = y - start.y;
+      start = null;
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        suppressUntil = Date.now() + 400;
+        moveMonth(dx < 0 ? 1 : -1);
+      }
+    };
+    area.addEventListener('touchstart', (event) => {
+      if (event.touches.length === 1) start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+      else start = null;
+    }, { passive: true });
+    area.addEventListener('touchend', (event) => {
+      if (!start || !event.changedTouches.length) return;
+      finish(event.changedTouches[0].clientX, event.changedTouches[0].clientY);
+    }, { passive: true });
+    area.addEventListener('touchcancel', () => { start = null; });
+    area.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) return;
+      mouseDown = true;
+      start = { x: event.clientX, y: event.clientY };
+    });
+    window.addEventListener('mouseup', (event) => {
+      if (!mouseDown) return;
+      mouseDown = false;
+      finish(event.clientX, event.clientY);
+    });
+    area.addEventListener('click', (event) => {
+      if (Date.now() < suppressUntil) { event.preventDefault(); event.stopPropagation(); }
+    }, true);
+  }
 
   function renderDetails(){
     const stats = monthStats(now.getFullYear(), now.getMonth());
@@ -268,8 +326,8 @@
     showToast(message);
   }
 
-  $('prevMonth').addEventListener('click',()=>{now=new Date(now.getFullYear(),now.getMonth()-1,1);render();});
-  $('nextMonth').addEventListener('click',()=>{now=new Date(now.getFullYear(),now.getMonth()+1,1);render();});
+  $('prevMonth').addEventListener('click',()=>moveMonth(-1));
+  $('nextMonth').addEventListener('click',()=>moveMonth(1));
   $('monthButton').addEventListener('click',openMonthPicker);
   $('prevYear').addEventListener('click',()=>{pickerYear=Math.max(1900,pickerYear-1);renderMonthPicker();});
   $('nextYear').addEventListener('click',()=>{pickerYear=Math.min(2100,pickerYear+1);renderMonthPicker();});
@@ -302,5 +360,7 @@
   });
   $('deleteButton').addEventListener('click',()=>{if(!editingKey)return;delete entries[editingKey];persist();closeDialog('entryDialog');showToast('记录已删除');});
   if('serviceWorker' in navigator && location.protocol==='https:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then((registration)=>registration.update()).catch(()=>{}));
+  setupSwipe();
+  renderHoursOptions(0);
   render();
 })();

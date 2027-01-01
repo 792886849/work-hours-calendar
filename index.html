@@ -10,7 +10,7 @@
   <meta name="description" content="简单、无广告的工时和加班记录。数据仅保存在本机。">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="1024x1024" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <title>工时日历</title>
 </head>
 <body>
@@ -44,7 +44,7 @@
       <label class="field date-field"><span>日期</span><input id="entryDate" type="date" required></label>
       <div class="field"><span>班次</span><div class="shift-grid" id="shiftGrid"></div></div>
       <section id="hoursFields">
-        <label class="field"><span>当天工时</span><div class="input-wrap"><input id="hours" inputmode="decimal" type="number" min="0" max="24" step="0.5" placeholder="0"><em>小时</em></div></label>
+        <label class="field"><span>当日工时</span><div class="input-wrap select-wrap"><select id="hours" required></select><em>小时</em></div></label>
         <p class="field-hint">工作日超过 8 小时的部分计 1.5 倍；周末计 2 倍；法定节假日计 3 倍。</p>
       </section>
       <label class="field"><span>备注</span><textarea id="note" rows="2" placeholder="写点当天情况…"></textarea></label>
@@ -102,7 +102,7 @@
     <p class="backup-note">Safari 与主屏幕 App 的本地存储相互独立：在一处导出，再到另一处导入，即可迁移记录。</p>
   </dialog>
   <div id="toast" class="toast" role="status"></div>
-  <script src="holidays.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="holidays.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
