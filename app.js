@@ -5,6 +5,7 @@
   const BACKUP_VERSION = 2;
   const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
   const DAILY_NORMAL_HOURS = 8;
+  const DEFAULT_HOURS = 8;
   const HOUR_OPTIONS = Array.from({length: 49}, (_, i) => i / 2);
   const shifts = ['白班', '夜班', '早班', '中班', '晚班', '休息'];
   const colors = {白班:'day',夜班:'night',早班:'early',中班:'middle',晚班:'late',休息:'rest'};
@@ -118,14 +119,14 @@
     const options = HOUR_OPTIONS.slice();
     if(hasValue && !options.includes(numeric)){ options.push(numeric); options.sort((a,b)=>a-b); }
     $('hours').innerHTML = options.map((h)=>`<option value="${h}">${h}</option>`).join('');
-    $('hours').value = String(hasValue ? numeric : 0);
+    $('hours').value = String(hasValue ? numeric : DEFAULT_HOURS);
   }
   function openEditor(key){
     editingKey = key; const item = entries[key];
     $('editorTitle').textContent = item ? '修改记录' : '记录工时';
     $('entryDate').value = key;
     selectedShift = item && shifts.includes(item.shift) ? item.shift : defaultShiftFor(key);
-    renderHoursOptions(item ? item.hours : 0);
+    renderHoursOptions(item ? item.hours : DEFAULT_HOURS);
     $('note').value = item?.note || '';
     $('deleteButton').hidden = !item;
     renderShifts(); updateFields(); $('entryDialog').showModal();
@@ -361,6 +362,6 @@
   $('deleteButton').addEventListener('click',()=>{if(!editingKey)return;delete entries[editingKey];persist();closeDialog('entryDialog');showToast('记录已删除');});
   if('serviceWorker' in navigator && location.protocol==='https:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then((registration)=>registration.update()).catch(()=>{}));
   setupSwipe();
-  renderHoursOptions(0);
+  renderHoursOptions(DEFAULT_HOURS);
   render();
 })();
