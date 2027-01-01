@@ -23,6 +23,9 @@
   let pendingImport = null;
   let toastTimer;
   let pickerYear = now.getFullYear();
+  let monthChanging = false;
+  let monthAnimationTimer = null;
+  const MONTH_ANIMATION_CLASSES = ['slide-out-left', 'slide-out-right', 'slide-in-from-right', 'slide-in-from-left'];
 
   function load(){ try { const value = JSON.parse(localStorage.getItem(KEY) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } }
   function persist(){ try { localStorage.setItem(KEY,JSON.stringify(entries)); render(); return true; } catch { showToast('保存失败，请检查浏览器存储空间'); return false; } }
@@ -75,13 +78,14 @@
       const date = new Date(now.getFullYear(),now.getMonth(),day);
       const key = dateKey(date), item = entries[key], today = key === todayKey;
       const info = dayInfo(key);
+      const hasNote = !!(item && typeof item.note === 'string' && item.note.trim());
       let cls = 'day-cell';
       if(today) cls += ' today';
       if(info.kind === 'statutory') cls += ' statutory';
       else if(info.kind === 'holidayRest') cls += ' holiday';
       else if(info.kind === 'weekend') cls += ' weekend';
       else if(info.kind === 'adjustedWorkday') cls += ' adjusted-workday';
-      let content = `<div class="day-head"><span class="day-number">${day}</span>`;
+      let content = `<div class="day-head"><span class="day-number${hasNote?' has-note':''}">${day}</span>`;
       if(info.kind === 'statutory') content += `<span class="day-tag statutory">${escapeHTML(info.name)}</span>`;
       else if(info.kind === 'holidayRest') content += `<span class="day-tag holiday">${escapeHTML(info.name)}</span>`;
       else if(info.kind === 'weekend') content += `<span class="day-tag weekend">周末</span>`;
@@ -92,7 +96,7 @@
         content += `<span class="shift-label shift-${kind}">${escapeHTML(item.shift)}</span>`;
         if(item.shift !== '休息') content += `<span class="hours-label shift-${kind}">${formatHours(item.hours)}h</span>`;
       }
-      const aria = `${key}，${info.label}${item?`，${item.shift}，${formatHours(item.hours)}小时`:''}`;
+      const aria = `${key}，${info.label}${item?`，${item.shift}，${formatHours(item.hours)}小时`:''}${hasNote?`，备注：${item.note}`:''}`;
       cells.push(`<button class="${cls}" data-day="${key}" aria-label="${escapeHTML(aria)}">${content}</button>`);
     }
     $('daysGrid').innerHTML = cells.join('');
@@ -151,7 +155,34 @@
     }));
   }
   function openMonthPicker(){ pickerYear = now.getFullYear(); renderMonthPicker(); $('monthDialog').showModal(); }
-  function moveMonth(amount){ now = new Date(now.getFullYear(), now.getMonth() + amount, 1); render(); }
+  function moveMonth(amount, animate = true){
+    if (monthChanging) return;
+    const grid = $('daysGrid');
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!animate || reduceMotion) {
+      now = new Date(now.getFullYear(), now.getMonth() + amount, 1);
+      render();
+      return;
+    }
+    monthChanging = true;
+    clearTimeout(monthAnimationTimer);
+    grid.classList.remove(...MONTH_ANIMATION_CLASSES);
+    const outClass = amount > 0 ? 'slide-out-left' : 'slide-out-right';
+    const inClass = amount > 0 ? 'slide-in-from-right' : 'slide-in-from-left';
+    grid.style.pointerEvents = 'none';
+    grid.classList.add(outClass);
+    monthAnimationTimer = setTimeout(() => {
+      grid.classList.remove(outClass);
+      now = new Date(now.getFullYear(), now.getMonth() + amount, 1);
+      render();
+      grid.classList.add(inClass);
+      monthAnimationTimer = setTimeout(() => {
+        grid.classList.remove(inClass);
+        grid.style.pointerEvents = '';
+        monthChanging = false;
+      }, 190);
+    }, 110);
+  }
   function setupSwipe(){
     const area = document.querySelector('.calendar');
     let start = null;
@@ -227,14 +258,30 @@
       updatedAt: Number.isFinite(updatedAt) ? Math.max(0, updatedAt) : 0
     };
   }
-  function buildBackup() {
+  function buildBackup(monthKey) {
     const sorted = {};
     Object.keys(entries).sort().forEach((key) => {
       if (!isValidDateKey(key)) return;
+      if (monthKey && !key.startsWith(`${monthKey}-`)) return;
       const item = normalizeEntry(entries[key]);
       if (item) sorted[key] = item;
     });
     return { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), entries: sorted };
+  }
+  function renderExportMonths(){
+    const select = $('exportMonth');
+    if (!select) return;
+    const previous = select.value;
+    const counts = {};
+    Object.keys(entries).forEach((key) => {
+      if (!isValidDateKey(key)) return;
+      const monthKey = key.slice(0, 7);
+      counts[monthKey] = (counts[monthKey] || 0) + 1;
+    });
+    const months = Object.keys(counts).sort().reverse();
+    const total = months.reduce((sum, monthKey) => sum + counts[monthKey], 0);
+    select.innerHTML = `<option value="all">全部月份（共 ${total} 条）</option>` + months.map((monthKey) => `<option value="${monthKey}">${monthKey.slice(0,4)}年${Number(monthKey.slice(5,7))}月（${counts[monthKey]} 条）</option>`).join('');
+    select.value = previous && Array.from(select.options).some((option) => option.value === previous) ? previous : 'all';
   }
   function parseBackup(text) {
     let data;
@@ -257,15 +304,17 @@
     return { entries: result, count: keys.length, skipped, first: keys[0], last: keys[keys.length - 1] };
   }
   async function exportBackup() {
-    const backup = buildBackup();
+    const selected = $('exportMonth') ? $('exportMonth').value : 'all';
+    const monthKey = selected && selected !== 'all' ? selected : '';
+    const backup = buildBackup(monthKey);
     const count = Object.keys(backup.entries).length;
-    if (!count) { showToast('还没有可导出的记录'); return; }
-    const filename = `工时日历备份-${dateKey(new Date())}.json`;
+    if (!count) { showToast(monthKey ? '所选月份没有可导出的记录' : '还没有可导出的记录'); return; }
+    const filename = monthKey ? `工时日历备份-${monthKey}.json` : `工时日历备份-${dateKey(new Date())}.json`;
     const text = JSON.stringify(backup, null, 2);
     const file = new File([text], filename, { type: 'application/json' });
     if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: '工时日历备份' });
+        await navigator.share({ files: [file], title: monthKey ? `工时日历备份 ${monthKey.slice(0,4)}年${Number(monthKey.slice(5,7))}月` : '工时日历备份' });
         showToast(`已导出 ${count} 条记录`);
         return;
       } catch (error) {
@@ -340,6 +389,7 @@
     $('importPreview').hidden = true;
     const count = Object.keys(entries).length;
     $('backupStats').textContent = count ? `当前设备共有 ${count} 条记录` : '当前设备还没有工时记录';
+    renderExportMonths();
     $('backupDialog').showModal();
   });
   $('exportButton').addEventListener('click',exportBackup);

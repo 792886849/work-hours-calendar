@@ -10,7 +10,7 @@
   <meta name="description" content="简单、无广告的工时和加班记录。数据仅保存在本机。">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="1024x1024" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <title>工时日历</title>
 </head>
 <body>
@@ -82,7 +82,8 @@
     <p id="backupStats" class="backup-stats"></p>
     <section class="backup-section">
       <h3>导出备份</h3>
-      <p>把当前设备上的全部工时记录导出为 JSON 文件，可保存到“文件”、iCloud Drive，或发送到其他设备。</p>
+      <p>把当前设备上的工时记录导出为 JSON 文件，可保存到“文件”、iCloud Drive，或发送到其他设备。</p>
+      <label class="field export-month-field"><span>导出范围</span><div class="input-wrap select-wrap"><select id="exportMonth"></select></div></label>
       <button type="button" id="exportButton" class="save-button full-button">导出备份文件</button>
     </section>
     <section class="backup-section">
@@ -102,7 +103,7 @@
     <p class="backup-note">Safari 与主屏幕 App 的本地存储相互独立：在一处导出，再到另一处导入，即可迁移记录。</p>
   </dialog>
   <div id="toast" class="toast" role="status"></div>
-  <script src="holidays.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="holidays.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
