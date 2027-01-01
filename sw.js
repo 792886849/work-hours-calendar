@@ -1,5 +1,5 @@
-const CACHE = 'work-hours-pwa-v8';
-const FILES = ['./','./index.html','./style.css?v=8','./holidays.js?v=8','./app.js?v=8','./manifest.webmanifest','./icon.png'];
+const CACHE = 'work-hours-pwa-v9';
+const FILES = ['./','./index.html','./style.css?v=9','./lunar.js?v=9','./holidays.js?v=9','./app.js?v=9','./manifest.webmanifest','./icon.png'];
 self.addEventListener('install',(event)=>event.waitUntil(caches.open(CACHE).then((cache)=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',(event)=>event.waitUntil(caches.keys().then((keys)=>Promise.all(keys.filter((key)=>key!==CACHE).map((key)=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',(event)=>{

@@ -10,6 +10,7 @@
   const shifts = ['白班', '夜班', '早班', '中班', '晚班', '休息'];
   const colors = {白班:'day',夜班:'night',早班:'early',中班:'middle',晚班:'late',休息:'rest'};
   const HOLIDAYS = window.WORK_HOLIDAYS || {};
+  const formatLunar = window.LunarCalendar ? window.LunarCalendar.format : () => '';
   const $ = (id) => document.getElementById(id);
   const dateKey = (date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
   const parseDate = (key) => { const [y,m,d] = key.split('-').map(Number); return new Date(y,m-1,d,12); };
@@ -85,12 +86,12 @@
       else if(info.kind === 'holidayRest') cls += ' holiday';
       else if(info.kind === 'weekend') cls += ' weekend';
       else if(info.kind === 'adjustedWorkday') cls += ' adjusted-workday';
-      let content = `<div class="day-head"><span class="day-number${hasNote?' has-note':''}">${day}</span>`;
+      const lunarText = formatLunar(date.getFullYear(), date.getMonth() + 1, day);
+      let content = `<div class="day-head"><span class="day-number${hasNote?' has-note':''}">${day}</span><span class="lunar-date">${escapeHTML(lunarText)}</span></div>`;
       if(info.kind === 'statutory') content += `<span class="day-tag statutory">${escapeHTML(info.name)}</span>`;
       else if(info.kind === 'holidayRest') content += `<span class="day-tag holiday">${escapeHTML(info.name)}</span>`;
       else if(info.kind === 'weekend') content += `<span class="day-tag weekend">周末</span>`;
       else if(info.kind === 'adjustedWorkday') content += `<span class="day-tag work">班</span>`;
-      content += '</div>';
       if(item){
         const kind = colors[item.shift] || 'day';
         content += `<span class="shift-label shift-${kind}">${escapeHTML(item.shift)}</span>`;
