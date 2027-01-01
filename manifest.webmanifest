@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "工时日历 · 记工时",
+  "short_name": "工时日历",
+  "description": "简单无广告的工时记录和加班收入统计",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#09090a",
+  "theme_color": "#09090a",
+  "icons": [{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+}
